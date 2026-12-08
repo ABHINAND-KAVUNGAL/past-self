@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth/session';
 import { getDecisionByIdForUser } from '@/lib/db/mapper';
-import { queryAll, execute } from '@/lib/db';
+import { randomUUID } from 'node:crypto';
+import { queryAll, execute, transaction } from '@/lib/db';
 import { ai } from '@/lib/ai';
 
 interface RouteContext {
@@ -41,7 +42,7 @@ export async function GET(req: Request, context: RouteContext) {
         content: r.content,
         timestamp: r.created_at,
         epistemicType: r.epistemic_type,
-        recordedQuotes: sources.map((s: string) => ({ label: 'Recorded Conviction', quote: s })),
+        recordedQuotes: sources.map((s: string | {label:string;quote:string}) => typeof s === 'string' ? {label:'Recorded Conviction',quote:s} : s),
       };
     });
 
@@ -67,7 +68,7 @@ export async function POST(req: Request, context: RouteContext) {
     const body = await req.json();
     const { question } = body;
 
-    if (!question || typeof question !== 'string' || !question.trim()) {
+    if (!question || typeof question !== 'string' || !question.trim() || question.length > 4000) {
       return NextResponse.json({ error: 'Question is required' }, { status: 400 });
     }
 
@@ -88,9 +89,10 @@ export async function POST(req: Request, context: RouteContext) {
     const result = await ai.answerPastSelf(decision, question.trim(), chatHistory);
 
     const now = new Date().toISOString();
-    const userMsgId = `msg-${Date.now()}-u`;
-    const assistantMsgId = `msg-${Date.now()}-a`;
+    const userMsgId = randomUUID();
+    const assistantMsgId = randomUUID();
 
+    transaction(() => {
     // Save user message
     execute(
       `INSERT INTO journal_messages (id, user_id, decision_id, role, content, epistemic_type, sources_json, created_at)
@@ -114,11 +116,12 @@ export async function POST(req: Request, context: RouteContext) {
       ]
     );
 
+    });
     return NextResponse.json({
       answer: result.answer,
       epistemicType: result.epistemicType,
       sources: result.sources,
-      recordedQuotes: (result.sources || []).map((s) => ({ label: 'Recorded Conviction', quote: s })),
+      recordedQuotes: (result.sources || []).map((s) => typeof s === 'string' ? {label:'Recorded Conviction',quote:s} : s),
       id: assistantMsgId,
       timestamp: now,
     });
