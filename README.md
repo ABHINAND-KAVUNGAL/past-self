@@ -1,5 +1,8 @@
 # PAST SELF
 
+> Experimental, independently maintained project. Use synthetic data only until security review is complete. SHA-256 fingerprints are not independent proof of immutability; AI classifications are not guarantees of accuracy. The default provider is a local heuristic, not a hosted LLM. CI is configured; passing results must be verified. Demo credentials are for disposable local instances only.
+
+
 > **An AI Decision Journal that freezes convictions at the moment of choice, eliminates hindsight bias, and lets you interrogate your past reasoning.**
 
 Designed with an Apple-inspired editorial aesthetic: pure white, near-black, restrained typography, and generous whitespace. Zero SaaS clutter, zero decorative blobs.
@@ -38,7 +41,7 @@ The Past Self intelligence layer enforces a strict tri-state epistemic model:
   - Secure email + password signup, login, and logout.
   - Persistent 7-day session store via HTTP-only, `sameSite: 'lax'` cookies.
   - Password hashing via OWASP-recommended `node:crypto.scryptSync` with 128-bit random salts and constant-time comparison (`timingSafeEqual`).
-  - Forgot password and password reset token workflows.
+  - Password recovery is disabled pending verified delivery.
   - Next.js Edge Middleware route guards protecting `/dashboard`, `/decisions/*`, `/insights`, `/search`, and `/settings`.
 
 - **Strict Cross-User Isolation**:
@@ -79,7 +82,7 @@ The Past Self intelligence layer enforces a strict tri-state epistemic model:
 
 ### 1. Prerequisites
 
-- Node.js 20+ (tested on Node 26)
+- Node.js 22.13+ (Node 24 recommended)
 - npm, pnpm, or yarn
 
 ### 2. Installation
@@ -149,7 +152,7 @@ Tests verify:
 9. Aggregated dashboard metrics
 10. Server-side search
 11. Strict cross-user data isolation
-12. Password reset token issuance and verification
+12. Password recovery fails closed without exposing tokens
 13. Server-side session invalidation on logout
 14. Canonical route availability
 
@@ -157,4 +160,4 @@ Tests verify:
 
 ## ✦ License
 
-MIT License. Designed for clarity, introspection, and intellectual honesty.
+[MIT License](LICENSE). See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [ROADMAP.md](ROADMAP.md).
