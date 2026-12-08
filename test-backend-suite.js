@@ -49,6 +49,12 @@ async function runTests() {
     });
   }
 
+  const recovery = await api('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify({email: 'demo@pastself.io'}) });
+  assert.strictEqual(recovery.status, 503);
+  assert.ok(!recovery.data.resetToken && !recovery.data.resetUrl);
+  const reset = await api('/api/auth/reset-password', { method: 'POST', body: JSON.stringify({token: 'invalid', password: 'ExamplePassword123!'}) });
+  assert.strictEqual(reset.status, 503);
+
   // TEST 1: Unauthenticated request should be rejected
   console.log('Test 1: Check unauthenticated access to /api/auth/me');
   const unauthRes = await api('/api/auth/me');
