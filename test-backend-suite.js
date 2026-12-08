@@ -148,6 +148,12 @@ async function runTests() {
   assert.ok(lockedDecision.immutableHash.startsWith('sha256:'), 'SHA-256 seal computed');
   console.log(`  ✓ Decision reasoning sealed with hash: ${lockedDecision.immutableHash.slice(0, 24)}...\n`);
 
+  const integrity = await api(`/api/decisions/${createdDecision.id}/integrity`);
+  assert.strictEqual(integrity.status, 200);
+  assert.strictEqual(integrity.data.status, 'verified');
+  const tamper = await api(`/api/decisions/${createdDecision.id}`, {method:'PATCH', body:JSON.stringify({title:'Altered'})});
+  assert.strictEqual(tamper.status, 409);
+
   // TEST 9: Interrogate Past Self
   console.log('Test 9: Ask Past Self via POST /api/decisions/:id/past-self');
   const askRes = await api(`/api/decisions/${createdDecision.id}/past-self`, {
@@ -191,6 +197,9 @@ async function runTests() {
   assert.strictEqual(reviewRes.data.decision.status, 'reviewed');
   console.log('  ✓ Outcome successfully reviewed and calibrated\n');
 
+  const afterReview = await api(`/api/decisions/${createdDecision.id}/integrity`);
+  assert.strictEqual(afterReview.data.status, 'verified');
+
   // TEST 12: Archive decision
   console.log('Test 12: Archive decision via POST /api/decisions/:id/archive');
   const archiveRes = await api(`/api/decisions/${createdDecision.id}/archive`, { method: 'POST' });
@@ -229,6 +238,8 @@ async function runTests() {
   const unauthRead = await api(`/api/decisions/${createdDecision.id}`);
   assert.strictEqual(unauthRead.status, 404, 'User 2 cannot read user 1 decision');
 
+  const unauthIntegrity = await api(`/api/decisions/${createdDecision.id}/integrity`);
+  assert.strictEqual(unauthIntegrity.status, 404);
   const unauthLock = await api(`/api/decisions/${createdDecision.id}/lock`, { method: 'POST' });
   assert.strictEqual(unauthLock.status, 404, 'User 2 cannot lock user 1 decision');
   console.log('  ✓ Cross-user access strictly blocked with 404 Not Found\n');
