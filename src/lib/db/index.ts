@@ -12,6 +12,7 @@ function initDatabase(): DatabaseSync {
   const db = new DatabaseSync(dbPath);
 
   // Enable foreign keys and WAL mode for high concurrency
+  db.exec('PRAGMA busy_timeout = 10000;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA journal_mode = WAL;');
 
@@ -25,11 +26,18 @@ function initDatabase(): DatabaseSync {
   return db;
 }
 
-export const db: DatabaseSync = globalForDb.pastSelfDb ?? initDatabase();
-
-if (process.env.NODE_ENV !== 'production') {
-  globalForDb.pastSelfDb = db;
+function getDb(): DatabaseSync {
+  return globalForDb.pastSelfDb ??= initDatabase();
 }
+
+// Defer initialization until a query is actually executed.
+export const db = new Proxy({} as DatabaseSync, {
+  get(_target, key) {
+    const instance = getDb();
+    const value = Reflect.get(instance, key, instance);
+    return typeof value === 'function' ? value.bind(instance) : value;
+  }
+});
 
 export function queryAll<T = any>(sql: string, params: any[] = []): T[] {
   const stmt = db.prepare(sql);
