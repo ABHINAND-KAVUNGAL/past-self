@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { snapshot, fingerprint } from '@/lib/integrity';
 import { queryAll, queryOne, execute, transaction } from '@/lib/db';
 import {
   Decision,
@@ -323,17 +324,7 @@ export function lockDecisionForUser(userId: string, id: string): Decision | null
   const today = now.split('T')[0];
 
   // Cryptographic hash over frozen reasoning
-  const payloadToHash = JSON.stringify({
-    version: 2, id: existing.id, title: existing.title, category: existing.category,
-    context: existing.context, goals: existing.goals, reasoning: existing.reasoning,
-    reviewDate: existing.reviewDate, tags: existing.tags,
-    assumptions: existing.assumptions.map(({id, statement, confidencePct, importance, evidence}) => ({id, statement, confidencePct, importance, evidence})),
-    alternatives: existing.alternatives,
-    risks: existing.risks.map(({id, scenario, mitigation, isPreMortemOrigin}) => ({id, scenario, mitigation, isPreMortemOrigin})),
-    predictions: existing.predictions.map(({id, statement, confidencePct, expectedDate, expectedOutcome}) => ({id, statement, confidencePct, expectedDate, expectedOutcome})),
-    timestamp: now,
-  });
-  const hash = `sha256:${crypto.createHash('sha256').update(payloadToHash).digest('hex')}`;
+  const hash = fingerprint(snapshot(existing, now));
 
   transaction(() => {
     execute(
