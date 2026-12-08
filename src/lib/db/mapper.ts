@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { snapshot, fingerprint } from '@/lib/integrity';
 import { queryAll, queryOne, execute, transaction } from '@/lib/db';
 import {
   Decision,
@@ -185,7 +186,7 @@ export function createDecisionForUser(userId: string, data: Partial<Decision>): 
       [userId]
     );
     const nextNum = (maxRow?.max_num || 0) + 1;
-    const decId = data.id || `dec-${String(nextNum).padStart(3, '0')}`;
+    const decId = crypto.randomUUID();
     const now = new Date().toISOString();
     const today = now.split('T')[0];
     const reviewDate =
@@ -193,7 +194,7 @@ export function createDecisionForUser(userId: string, data: Partial<Decision>): 
       new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
 
     const tagsJson = JSON.stringify(data.tags || []);
-    const dbStatus = mapFrontendStatusToDb(data.status);
+    const dbStatus = 'ACTIVE';
 
     execute(
       `INSERT INTO decisions (
@@ -213,8 +214,8 @@ export function createDecisionForUser(userId: string, data: Partial<Decision>): 
         data.category || 'Career',
         today,
         reviewDate,
-        data.lockedAt || null,
-        data.immutableHash || null,
+        null,
+        null,
         tagsJson,
         data.isDemo ? 1 : 0,
         now,
@@ -302,7 +303,7 @@ export function createDecisionForUser(userId: string, data: Partial<Decision>): 
     }
 
     // Insert initial timeline event
-    const eventId = `t-${Date.now()}`;
+    const eventId = crypto.randomUUID();
     execute(
       `INSERT INTO timeline_events (id, decision_id, type, title, summary, date, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -317,22 +318,13 @@ export function createDecisionForUser(userId: string, data: Partial<Decision>): 
 export function lockDecisionForUser(userId: string, id: string): Decision | null {
   const existing = getDecisionByIdForUser(id, userId);
   if (!existing) return null;
-  if (existing.status === 'locked' || existing.status === 'reviewed') return existing;
+  if (existing.lockedAt || existing.status === 'locked' || existing.status === 'reviewed') return existing;
 
   const now = new Date().toISOString();
   const today = now.split('T')[0];
 
   // Cryptographic hash over frozen reasoning
-  const payloadToHash = JSON.stringify({
-    id: existing.id,
-    title: existing.title,
-    context: existing.context,
-    reasoning: existing.reasoning,
-    assumptions: existing.assumptions.map((a) => ({ statement: a.statement, confidence: a.confidencePct })),
-    predictions: existing.predictions.map((p) => ({ statement: p.statement, confidence: p.confidencePct })),
-    timestamp: now,
-  });
-  const hash = `sha256:${crypto.createHash('sha256').update(payloadToHash).digest('hex')}`;
+  const hash = fingerprint(snapshot(existing, now));
 
   transaction(() => {
     execute(
@@ -340,7 +332,7 @@ export function lockDecisionForUser(userId: string, id: string): Decision | null
       [now, hash, now, existing.id, userId]
     );
 
-    const eventId = `t-${Date.now()}`;
+    const eventId = crypto.randomUUID();
     execute(
       `INSERT INTO timeline_events (id, decision_id, type, title, summary, date, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -363,7 +355,7 @@ export function recordOutcomeForUser(
 
   const now = new Date().toISOString();
   const today = now.split('T')[0];
-  const outcomeId = `out-${Date.now()}`;
+  const outcomeId = crypto.randomUUID();
 
   // Calculate prediction accuracy rate
   let accuracyRate: number | undefined = undefined;
@@ -424,7 +416,7 @@ export function recordOutcomeForUser(
     }
 
     // 5. Add timeline event
-    const eventId = `t-${Date.now()}`;
+    const eventId = crypto.randomUUID();
     execute(
       `INSERT INTO timeline_events (id, decision_id, type, title, summary, date, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,

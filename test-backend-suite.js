@@ -49,6 +49,12 @@ async function runTests() {
     });
   }
 
+  const recovery = await api('/api/auth/forgot-password', { method: 'POST', body: JSON.stringify({email: 'demo@pastself.io'}) });
+  assert.strictEqual(recovery.status, 503);
+  assert.ok(!recovery.data.resetToken && !recovery.data.resetUrl);
+  const reset = await api('/api/auth/reset-password', { method: 'POST', body: JSON.stringify({token: 'invalid', password: 'ExamplePassword123!'}) });
+  assert.strictEqual(reset.status, 503);
+
   // TEST 1: Unauthenticated request should be rejected
   console.log('Test 1: Check unauthenticated access to /api/auth/me');
   const unauthRes = await api('/api/auth/me');
@@ -142,6 +148,12 @@ async function runTests() {
   assert.ok(lockedDecision.immutableHash.startsWith('sha256:'), 'SHA-256 seal computed');
   console.log(`  ✓ Decision reasoning sealed with hash: ${lockedDecision.immutableHash.slice(0, 24)}...\n`);
 
+  const integrity = await api(`/api/decisions/${createdDecision.id}/integrity`);
+  assert.strictEqual(integrity.status, 200);
+  assert.strictEqual(integrity.data.status, 'verified');
+  const tamper = await api(`/api/decisions/${createdDecision.id}`, {method:'PATCH', body:JSON.stringify({title:'Altered'})});
+  assert.strictEqual(tamper.status, 409);
+
   // TEST 9: Interrogate Past Self
   console.log('Test 9: Ask Past Self via POST /api/decisions/:id/past-self');
   const askRes = await api(`/api/decisions/${createdDecision.id}/past-self`, {
@@ -185,6 +197,9 @@ async function runTests() {
   assert.strictEqual(reviewRes.data.decision.status, 'reviewed');
   console.log('  ✓ Outcome successfully reviewed and calibrated\n');
 
+  const afterReview = await api(`/api/decisions/${createdDecision.id}/integrity`);
+  assert.strictEqual(afterReview.data.status, 'verified');
+
   // TEST 12: Archive decision
   console.log('Test 12: Archive decision via POST /api/decisions/:id/archive');
   const archiveRes = await api(`/api/decisions/${createdDecision.id}/archive`, { method: 'POST' });
@@ -205,6 +220,10 @@ async function runTests() {
   assert.ok(searchRes.data.results.length >= 1, 'Search should find pipeline decision');
   console.log(`  ✓ Search returned ${searchRes.data.results.length} relevant record(s)\n`);
 
+  const exported = await api('/api/export');
+  assert.strictEqual(exported.status, 200);
+  assert.strictEqual(exported.data.format, 'past-self-decisions-v1');
+  assert.ok(exported.data.decisions.some(entry => entry.decision.id === createdDecision.id && entry.integrity.status === 'verified'));
   // TEST 15: Cross-User Data Isolation
   console.log('Test 15: Verify strict cross-user data isolation');
   const user2Res = await api('/api/auth/signup', {
@@ -220,9 +239,14 @@ async function runTests() {
   const user2Decisions = await api('/api/decisions');
   assert.strictEqual(user2Decisions.data.decisions.length, 0, "User 2 has 0 decisions");
 
+  const secondExport = await api('/api/export');
+  assert.strictEqual(secondExport.status, 200);
+  assert.strictEqual(secondExport.data.decisions.length, 0);
   const unauthRead = await api(`/api/decisions/${createdDecision.id}`);
   assert.strictEqual(unauthRead.status, 404, 'User 2 cannot read user 1 decision');
 
+  const unauthIntegrity = await api(`/api/decisions/${createdDecision.id}/integrity`);
+  assert.strictEqual(unauthIntegrity.status, 404);
   const unauthLock = await api(`/api/decisions/${createdDecision.id}/lock`, { method: 'POST' });
   assert.strictEqual(unauthLock.status, 404, 'User 2 cannot lock user 1 decision');
   console.log('  ✓ Cross-user access strictly blocked with 404 Not Found\n');
@@ -236,6 +260,7 @@ async function runTests() {
   assert.strictEqual(afterLogout.status, 401);
   console.log('  ✓ Logout invalidated session and cleared cookie\n');
 
+  assert.strictEqual((await api('/api/export')).status, 401);
   // TEST 17: Verify all protected frontend routes return 200 when authenticated
   console.log('Test 17: Verify all canonical frontend routes render 200 for authenticated user');
   // Log back in as demo user

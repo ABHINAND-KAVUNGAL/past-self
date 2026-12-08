@@ -41,14 +41,8 @@ export async function PATCH(req: Request, context: RouteContext) {
     const body = await req.json();
     const now = new Date().toISOString();
 
-    // If locked, prevent changing reasoning/context to preserve integrity
-    if (existing.status === 'locked' || existing.status === 'reviewed') {
-      if (body.reasoning || body.context) {
-        return NextResponse.json(
-          { error: 'Cannot modify context or reasoning of a locked decision. Integrity sealed.' },
-          { status: 400 }
-        );
-      }
+    if (existing.lockedAt || existing.status === 'locked' || existing.status === 'reviewed') {
+      return NextResponse.json({error: 'Sealed decisions cannot be edited'}, {status: 409});
     }
 
     const newTitle = body.title ?? existing.title;

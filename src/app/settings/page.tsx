@@ -118,7 +118,7 @@ export default function SettingsPage() {
           </span>
           <h1 className="text-3xl font-semibold tracking-tight mt-1">Archive Settings</h1>
           <p className="text-sm text-neutral-500 mt-1">
-            Manage your credentials and encryption parameters.
+            Manage your credentials and portable decision records.
           </p>
         </div>
 
@@ -237,7 +237,7 @@ export default function SettingsPage() {
           </div>
 
           <p className="text-xs text-neutral-500 leading-relaxed max-w-xl">
-            PAST SELF is architected to eliminate hindsight bias. The reasoning engine strictly
+            PAST SELF is designed to help reduce hindsight bias. The reasoning engine strictly
             distinguishes verified historical convictions from speculative post-hoc interpretations.
           </p>
 
@@ -251,12 +251,17 @@ export default function SettingsPage() {
             <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200/60 dark:border-neutral-800">
               <span className="text-neutral-400 block text-[10px] uppercase">Telemetry & Privacy</span>
               <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                Zero Cloud Tracking / Isolated
+                Depends on deployment and provider
               </span>
             </div>
           </div>
         </div>
 
+        <section className="bg-white dark:bg-[#121214] border border-neutral-200 dark:border-neutral-800 rounded-3xl p-6 sm:p-8 space-y-4">
+          <h2 className="text-base font-semibold">Your decision archive</h2>
+          <p className="text-sm text-neutral-500">Download your decisions and verification snapshots as JSON. This file is not encrypted and excludes chat history. Keep it private.</p>
+          <a href="/api/export" download className="apple-button-primary inline-flex">Download archive</a>
+        </section>
         {/* Section 4: Sign Out */}
         <div className="flex items-center justify-between p-6 rounded-3xl border border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
           <div>
