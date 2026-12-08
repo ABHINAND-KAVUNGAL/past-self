@@ -220,6 +220,10 @@ async function runTests() {
   assert.ok(searchRes.data.results.length >= 1, 'Search should find pipeline decision');
   console.log(`  ✓ Search returned ${searchRes.data.results.length} relevant record(s)\n`);
 
+  const exported = await api('/api/export');
+  assert.strictEqual(exported.status, 200);
+  assert.strictEqual(exported.data.format, 'past-self-decisions-v1');
+  assert.ok(exported.data.decisions.some(entry => entry.decision.id === createdDecision.id && entry.integrity.status === 'verified'));
   // TEST 15: Cross-User Data Isolation
   console.log('Test 15: Verify strict cross-user data isolation');
   const user2Res = await api('/api/auth/signup', {
@@ -235,6 +239,9 @@ async function runTests() {
   const user2Decisions = await api('/api/decisions');
   assert.strictEqual(user2Decisions.data.decisions.length, 0, "User 2 has 0 decisions");
 
+  const secondExport = await api('/api/export');
+  assert.strictEqual(secondExport.status, 200);
+  assert.strictEqual(secondExport.data.decisions.length, 0);
   const unauthRead = await api(`/api/decisions/${createdDecision.id}`);
   assert.strictEqual(unauthRead.status, 404, 'User 2 cannot read user 1 decision');
 
@@ -253,6 +260,7 @@ async function runTests() {
   assert.strictEqual(afterLogout.status, 401);
   console.log('  ✓ Logout invalidated session and cleared cookie\n');
 
+  assert.strictEqual((await api('/api/export')).status, 401);
   // TEST 17: Verify all protected frontend routes return 200 when authenticated
   console.log('Test 17: Verify all canonical frontend routes render 200 for authenticated user');
   // Log back in as demo user
